@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A Gift For You</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&family=Pacifico&family=Quicksand:wght@400;600;700&family=Montserrat:wght@600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-color: #fff5f7;
+            --accent-pink: #ff4d6d;
+            --dark-brown: #5d4037;
+            --neon-red: rgba(255, 0, 0, 0.9);
+        }
+
+        .no-scroll { overflow: hidden !important; touch-action: none; }
+        body { margin: 0; padding: 0; background-color: var(--bg-color); font-family: 'Quicksand', sans-serif; overflow-x: hidden; }
+
+        /* --- HEART EXPLOSION & GIFT SHAKE --- */
+        #gift-screen { 
+            position: fixed; inset: 0; 
+            display: flex; flex-direction: column; 
+            justify-content: center; align-items: center; 
+            z-index: 4000; background: var(--bg-color);
+            transition: opacity 0.5s ease;
+        }
+
+        .gift-box-wrapper {
+            position: relative;
+            cursor: pointer;
+            z-index: 10;
+            animation: boxShake 1.5s infinite ease-in-out;
+        }
+
+        @keyframes boxShake {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-3deg) scale(1.05); }
+            75% { transform: rotate(3deg) scale(1.05); }
+        }
+
+        .gift-emoji { font-size: 100px; transition: transform 0.2s; }
+        .gift-box-wrapper:active { animation: none; transform: scale(0.9); }
+
+        .heart-particle {
+            position: absolute;
+            color: var(--accent-pink);
+            font-size: 2rem;
+            pointer-events: none;
+            z-index: 8;
+            opacity: 0;
+        }
+
+        @keyframes explode {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(1.5); opacity: 0; }
+        }
+
+        .big-heart-pulse {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            font-size: 500px;
+            color: var(--accent-pink);
+            z-index: 4500;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .pulse-active { animation: heart-grow 0.8s forwards ease-in; }
+        @keyframes heart-grow {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0.8; }
+            100% { transform: translate(-50%, -50%) scale(15); opacity: 1; }
+        }
+
+        /* --- MAIN CONTENT --- */
+        #main-content { display: none; opacity: 0; transition: opacity 1s ease-in; }
+        #main-content.visible { opacity: 1; }
+        
+        .page { position: relative; width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        #birthday-page { min-height: 100vh; background: url('img.jpg') no-repeat center center/cover; }
+        #letter-page { background: #ffffff; min-height: 60vh; padding: 40px 0; text-align: center; }
+
+        .glass-box {
+            background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(15px);
+            padding: 12px 25px; border-radius: 30px; 
+            border: 1px solid rgba(255, 255, 255, 0.3); text-align: center; 
+            box-shadow: 0 0 20px var(--neon-red), 0 0 40px rgba(255, 0, 0, 0.4);
+            width: 85%; max-width: 360px; z-index: 10;
+        }
+
+        .letter-header { font-family: 'Pacifico', cursive; color: var(--accent-pink); font-size: 2.2rem; margin-bottom: 10px; }
+        .letter-container { cursor: pointer; z-index: 100; margin-top: 10px; display: inline-block; }
+        .letter-emoji { font-size: 110px; filter: drop-shadow(0 10px 20px rgba(0,0,0,0.1)); transition: transform 0.3s; }
+        
+        .divider { width: 60%; height: 2px; background: linear-gradient(to right, transparent, rgba(255, 77, 109, 0.4), transparent); margin: 0 auto; }
+
+        #glimpse-page { background: #fffafb; padding-top: 50px; padding-bottom: 80px; min-height: 100vh; justify-content: flex-start; } 
+        .glimpse-heading { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 3.2rem; color: var(--accent-pink); margin-bottom: 40px; }
+        
+        .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; width: 90%; max-width: 450px; margin-bottom: 30px; }
+        .photo-card-container { perspective: 1000px; width: 100%; height: 250px; transform: rotate(var(--r)); cursor: pointer; }
+        .photo-card-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1); transform-style: preserve-3d; border-radius: 4px; }
+        .photo-card-container.active .photo-card-inner { transform: rotateY(180deg); }
+        .photo-front, .photo-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 4px; overflow: hidden; }
+        .photo-front { background: white; padding: 6px; box-sizing: border-box; border: 3px solid var(--card-border-color); }
+        .photo-front img { width: 100%; height: 100%; object-fit: contain; }
+        
+        .photo-back { 
+            background: var(--bg-color); color: var(--dark-brown); 
+            transform: rotateY(180deg); padding: 15px; 
+            box-sizing: border-box; display: flex; align-items: center; justify-content: center; 
+            font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 1.05rem; 
+            border: 3px solid var(--card-border-color); text-align: center; 
+        }
+
+        .secret-hint {
+            font-family: 'Dancing Script', cursive;
+            color: var(--accent-pink);
+            font-size: 1.4rem;
+            font-weight: bold;
+            margin-top: 10px;
+            text-align: center;
+            animation: hintFloat 2s infinite ease-in-out;
+        }
+
+        @keyframes hintFloat {
+            0%, 100% { transform: translateY(0); opacity: 0.8; }
+            50% { transform: translateY(-5px); opacity: 1; }
+        }
+
+        #ui-dimmer { 
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0); 
+            pointer-events: none; z-index: 2000; transition: background 0.8s ease; 
+        }
+        #ui-dimmer.active { background: rgba(0, 0, 0, 0.7); pointer-events: all; }
+        
+        #letter-popup { 
+            position: fixed; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%) scale(0); 
+            width: 85%; max-width: 340px; max-height: 80vh; 
+            overflow-y: auto; background: white; padding: 25px; 
+            border-radius: 25px; z-index: 3000; text-align: center; 
+            transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.8s ease, visibility 0.8s; 
+            opacity: 0; visibility: hidden;
+            border: 2px solid #ff4d6d22; box-shadow: 0 10px 50px rgba(0,0,0,0.3);
+        }
+        #letter-popup.show { transform: translate(-50% , -50%) scale(1); opacity: 1; visibility: visible; }
+        
+        .letter-text { 
+            font-family: 'Quicksand', sans-serif; font-size: 1.15rem; 
+            line-height: 1.7; color: #444; margin: 15px 0; font-weight: 600; text-align: justify;
+            opacity: 0; transform: translateY(20px); transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+        .animate-writing { opacity: 1 !important; transform: translateY(0) !important; }
+
+        #emoji-area { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+        .floating-emoji { position: absolute; font-size: 1.5rem; user-select: none; opacity: 0.6; z-index: 5; }
+    </style>
+</head>
+<body>
+
+    <div id="big-heart" class="big-heart-pulse">❤️</div>
+
+    <div id="gift-screen">
+        <div class="gift-box-wrapper" onclick="openGift(this)">
+            <div class="gift-emoji">🎁</div>
+        </div>
+        <div id="gift-label" style="margin-top:30px; font-family:'Pacifico'; color:var(--accent-pink); font-size: 1.5rem;">Tap to Open</div>
+    </div>
+
+    <div id="ui-dimmer" onclick="closeAll()"></div>
+
+    <div id="main-content">
+        <section class="page" id="birthday-page">
+            <div class="glass-box">
+                <h1 style="color:white; font-family:'Dancing Script'; margin:0; font-size: 1.8rem;">✨ Happy Birthday! ✨</h1>
+                <div style="font-size:3.2rem; color:white; font-family:'Dancing Script'; margin: -5px 0;">Swarnali</div>
+                <div style="font-family:'Pacifico'; color:white; font-size:1.4rem;">God bless you 💕</div>
+            </div>
+        </section>
+
+        <div class="divider"></div>
+
+        <section class="page" id="letter-page">
+            <div id="emoji-area"></div>
+            <div class="letter-header">Only for You☺️</div>
+            <div class="letter-container" onclick="showLetter()">
+                <div class="letter-emoji">💌</div>
+            </div>
+            <p style="color: #999; margin-top: 5px;">Tap to open</p>
+        </section>
+
+        <div class="divider"></div>
+
+        <section class="page" id="glimpse-page">
+            <h2 class="glimpse-heading">Glimpse</h2>
+            <div class="photo-grid">
+                <div class="photo-card-container" style="--r: -4deg; --card-border-color: #ff1493;" onclick="this.classList.toggle('active')">
+                    <div class="photo-card-inner"><div class="photo-front"><img src="s1.jpg"></div><div class="photo-back"><p>My sweet cutipieeee 🍭🥰💓</p></div></div>
+                </div>
+                <div class="photo-card-container" style="--r: 3deg; --card-border-color: #88000F;" onclick="this.classList.toggle('active')">
+                    <div class="photo-card-inner"><div class="photo-front"><img src="s5.jpg"></div><div class="photo-back"><p>Your slaying look is untouchable 🔥💅✨</p></div></div>
+                </div>
+                <div class="photo-card-container" style="--r: -2deg; --card-border-color: #f1c40f;" onclick="this.classList.toggle('active')">
+                    <div class="photo-card-inner"><div class="photo-front"><img src="s2.jpg"></div><div class="photo-back"><p>No one can match your beauty 👸💎💖</p></div></div>
+                </div>
+                <div class="photo-card-container" style="--r: 5deg; --card-border-color: #0B4A13;" onclick="this.classList.toggle('active')">
+                    <div class="photo-card-inner"><div class="photo-front"><img src="s3.jpg"></div><div class="photo-back"><p>Baby girl, you’re my everything 🌎💍🧸</p></div></div>
+                </div>
+                <div class="photo-card-container" style="--r: -3deg; --card-border-color: #8A3367;" onclick="this.classList.toggle('active')">
+                    <div class="photo-card-inner"><div class="photo-front"><img src="s4.jpg"></div><div class="photo-back"><p>Your smile makes my world brighter ☀️😊🌎</p></div></div>
+                </div>
+                <div class="photo-card-container" style="--r: 2deg; --card-border-color: #FF411C;" onclick="this.classList.toggle('active')">
+                    <div class="photo-card-inner"><div class="photo-front"><img src="s6.jpg"></div><div class="photo-back"><p>My gorgeous lady 💃🥀✨</p></div></div>
+                </div>
+            </div>
+            <div class="secret-hint">Tap on image to reveal secrets</div>
+        </section>
+    </div>
+
+    <div id="letter-popup">
+        <div style="font-family: 'Pacifico', cursive; color: var(--accent-pink); font-size: 2.2rem; margin-bottom: 15px;">Dear Swarnali,</div>
+        <div class="letter-text" id="letter-body">
+            Happy birthday to the gorgeous lady who makes my world filled with love and happiness everyday and every moment. Unexpectedly you came in my life like an angel and now your the most important part of my life. Your love, kindness, care, and the way you understand me and support me it means a lot and can not be explained with words. No matter where life takes us, I'll be there with you forever. I hope this year covers you with the warmth and happiness that you give me. You deserve a life with all your wishes and dreams come true in a magical way and with amazing surprises and endless smiles. Many, many happy returns of the day. May god bless you. 🙌🏻🙌🏻 I love you so muchhh myy sweetheart 🤗🤗❤️❤️🧿🧿
+        </div>
+        <button onclick="closeAll()" style="background:var(--accent-pink); color:white; border:none; padding:12px 25px; border-radius:20px; cursor:pointer; font-weight: bold; margin-top: 15px; font-family: 'Quicksand', sans-serif;">Close with Love</button>
+    </div>
+
+    <script>
+        function triggerMainPoppers() {
+            const topColors = ['#ff4d6d', '#ffffff', '#ffb3c1'];
+
+            const end = Date.now() + 1500;
+            (function frame() {
+                confetti({
+                    particleCount: 2,
+                    angle: 90,
+                    spread: 360,
+                    startVelocity: 0,
+                    ticks: 200,
+                    origin: { x: Math.random(), y: -0.1 },
+                    colors: topColors,
+                    zIndex: 1000
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+
+            setTimeout(() => {
+                confetti({
+                    particleCount: 120,
+                    angle: 60,
+                    spread: 60,
+                    origin: { x: 0, y: 0.8 },
+                    zIndex: 1000
+                });
+                confetti({
+                    particleCount: 120,
+                    angle: 120,
+                    spread: 60,
+                    origin: { x: 1, y: 0.8 },
+                    zIndex: 1000
+                });
+            }, 200); 
+        }
+
+        function openGift(el) {
+            const screen = document.getElementById('gift-screen');
+            const bigHeart = document.getElementById('big-heart');
+            const main = document.getElementById('main-content');
+            const label = document.getElementById('gift-label');
+
+            label.style.opacity = '0';
+            el.style.animation = 'none'; 
+            el.style.pointerEvents = 'none';
+
+            for (let i = 0; i < 40; i++) {
+                const heart = document.createElement('div');
+                heart.className = 'heart-particle';
+                heart.innerHTML = '❤️';
+                heart.style.left = '50%';
+                heart.style.top = '50%';
+                const tx = (Math.random() - 0.5) * 800 + 'px';
+                const ty = (Math.random() - 0.5) * 800 + 'px';
+                heart.style.setProperty('--tx', tx);
+                heart.style.setProperty('--ty', ty);
+                heart.style.animation = `explode 0.8s forwards ease-out`;
+                screen.appendChild(heart);
+            }
+
+            setTimeout(() => {
+                bigHeart.classList.add('pulse-active');
+                
+                setTimeout(() => {
+                    screen.style.display = 'none';
+                    main.style.display = 'block';
+                    setTimeout(() => {
+                        main.classList.add('visible');
+                        triggerMainPoppers();
+                        startFloatingEmojis();
+                    }, 50);
+                    setTimeout(() => { bigHeart.style.display = 'none'; }, 200);
+                }, 600);
+            }, 500);
+        }
+
+        function closeAll() {
+            document.getElementById('ui-dimmer').classList.remove('active');
+            document.getElementById('letter-popup').classList.remove('show');
+            document.getElementById('letter-body').classList.remove('animate-writing');
+            document.body.classList.remove('no-scroll');
+        }
+
+        function showLetter() { 
+            document.getElementById('letter-popup').classList.add('show'); 
+            document.getElementById('ui-dimmer').classList.add('active'); 
+            setTimeout(() => {
+                document.getElementById('letter-body').classList.add('animate-writing');
+            }, 300);
+            document.body.classList.add('no-scroll'); 
+        }
+
+        function startFloatingEmojis() {
+            const area = document.getElementById('emoji-area');
+            const emojis = ["❤️", "💕", "🤗", "😚", "☺️", "💓"];
+            for (let i = 0; i < 12; i++) {
+                const span = document.createElement('span');
+                span.className = 'floating-emoji';
+                span.innerText = emojis[Math.floor(Math.random() * emojis.length)];
+                span.style.left = Math.random() * 90 + 'vw';
+                span.style.top = Math.random() * 90 + 'vh';
+                area.appendChild(span);
+                span.animate([
+                    { transform: 'translate(0,0)' }, 
+                    { transform: `translate(${Math.random() * 60 - 30}px, ${Math.random() * 60 - 30}px)` }
+                ], { duration: 8000 + Math.random() * 4000, iterations: Infinity, direction: 'alternate' });
+            }
+        }
+    </script>
+</body>
+</html>
